@@ -1,7 +1,3 @@
-Here is the fully updated, complete, and consistent version of your `README.md` file. It incorporates all your actual project details—including the exact DTO and command signatures, domain entity methods, detailed custom error catalog, monadic `Result` pattern, FluentValidation pipeline, `GlobalExceptionMiddleware`, and planned logging middleware.
-
----
-
 # GenerativeParser
 
 GenerativeParser is an asynchronous .NET 8 content-parsing service that accepts Base64-encoded CSV or internal JSON payloads, persists each parsing job in PostgreSQL, and dispatches processing to a separate Worker through MassTransit and RabbitMQ. The HTTP API remains responsive while parsing runs in the background, and the job record provides a durable place to track processing status and results.
