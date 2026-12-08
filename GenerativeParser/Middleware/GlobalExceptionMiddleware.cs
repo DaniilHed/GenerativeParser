@@ -1,40 +1,55 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using API.HttpHelpers;
+using Microsoft.AspNetCore.Mvc;
 
 
-namespace GenerativeParser.Middleware
+namespace GenerativeParser.Middleware;
+
+public sealed class GlobalExceptionMiddleware(
+	RequestDelegate next,
+	ILogger<GlobalExceptionMiddleware> logger)
 {
-	// Catches unhandled exceptions during request processing and returns a standardized JSON response
-	public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExceptionMiddleware> logger)
+	public async Task InvokeAsync(HttpContext context)
 	{
-		// Executes the middleware in the HTTP request pipeline
-		public async Task InvokeAsync(HttpContext context)
+		try
 		{
-			try
-			{
-				await next(context);
-			}
-			catch (Exception ex)
-			{
-				logger.LogError(ex, "An unhandled exception occurred: {Message}", ex.Message);
-				await HandleExceptionAsync(context,ex);
-			}
+			await next(context);
+		}
+		catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+		{
+			logger.LogInformation("Request was aborted by the client for path {Path}.",context.Request.Path);
+		}
+		catch (Exception ex)
+		{
+			logger.LogError(ex,
+				"Unhandled exception while processing {Method} {Path}.",
+				context.Request.Method,
+				context.Request.Path);
+
+			await HandleExceptionAsync(context);
+		}
+	}
+
+	private async Task HandleExceptionAsync(HttpContext context)
+	{
+		if (context.Response.HasStarted)
+		{
+			logger.LogWarning("Cannot write ProblemDetails response because headers have already been sent for {Path}.",context.Request.Path);
+			return;
 		}
 
-		// Configures the response headers and writes a JSON ProblemDetails body for server errors
-		private static Task HandleExceptionAsync(HttpContext context, Exception exception)
-		{
-			context.Response.ContentType = "application/json";
-			context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+		context.Response.Clear();
 
-			var problemDetails = new ProblemDetails
+		var problemResult = ApiProblemDetailsFactory.Create(
+			statusCode: StatusCodes.Status500InternalServerError,
+			title: "Server Error",
+			detail: "An internal server error occurred. Please try again later.",
+			errorCode: "Server.UnhandledException",
+			extensions: new Dictionary<string, object?>
 			{
-				Status = StatusCodes.Status500InternalServerError,
-				Title = "Server Error",
-				Detail = "An internal server error occurred. Please try again later.",
-				Instance = context.Request.Path
-			};
+				["instance"] = context.Request.Path.Value,
+				["traceId"] = context.TraceIdentifier
+			});
 
-			return context.Response.WriteAsJsonAsync(problemDetails);
-		}
+		await problemResult.ExecuteAsync(context);
 	}
 }

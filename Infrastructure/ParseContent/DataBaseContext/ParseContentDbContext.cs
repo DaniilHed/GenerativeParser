@@ -1,6 +1,6 @@
 ﻿using Contracts.DTOs;
-using Infrastructure.ParseContent.Entities;
 using Microsoft.EntityFrameworkCore;
+using ParseContentCore.ParseContent;
 using System;
 using System.Collections.Generic;
 using System.Text;

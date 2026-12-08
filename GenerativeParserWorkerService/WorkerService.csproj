@@ -12,9 +12,11 @@
 		<ProjectReference Include="..\Contracts\Contracts.csproj" />
 		<ProjectReference Include="..\Common\Common.csproj" />
 		<ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
+		<ProjectReference Include="..\ParseContentCore\ParseContentCore.csproj" />
 	</ItemGroup>
   <ItemGroup>
-    <PackageReference Include="MassTransit" Version="9.2.0" />
+    <PackageReference Include="MassTransit.EntityFrameworkCore" Version="9.3.0" />
+    <PackageReference Include="MassTransit.RabbitMQ" Version="9.3.0" />
     <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.22.1" />
   </ItemGroup>
 
