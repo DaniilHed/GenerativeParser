@@ -1,5 +1,5 @@
-﻿using WorkerService.ParseContent.Interfaces;
-using WorkerService.ParseContent.Processors;
+﻿using WorkerService.Features.ParseContent.Interfaces;
+using WorkerService.Features.ParseContent.Parsers;
 
 namespace WorkerService
 {

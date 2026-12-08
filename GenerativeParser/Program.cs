@@ -1,47 +1,65 @@
-using Features.ParseContent.Interfaces;
-using FluentValidation;
-using GenerativeParser.Features.ParseContent;
-using GenerativeParser.Features.ParseContent.Validation;
-using GenerativeParser.Middleware;
-using MassTransit;
+using API.Features.ParseContent;
+using API.Features.ParseContent.GetContentTypes;
 using Infrastructure;
+using Infrastructure.ParseContent.DataBaseContext;
+using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add core services to the container.
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-
-builder.Services.AddMassTransit(configure =>
-{
-	configure.UsingRabbitMq((context, config) =>
-	{
-		config.Host(new Uri(builder.Configuration["RabbutMQ:Host"]!), h =>
-		{
-			h.Username(builder.Configuration["RabbitMQ:Username"]!);
-			h.Username(builder.Configuration["RabbitMQ:Password"]!);
-		});
-		config.ConfigureEndpoints(context);
-	});
-
-});
+builder.Services.AddProblemDetails();
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
+builder.Services.AddMassTransit(configure =>
+{
+	configure.AddConsumer<ContentTypesChangedConsumer>();
 
-// Register application components and service contracts.
-builder.Services.AddScoped<IParseContentHandler, ParseContentHandler>();
+	configure.AddEntityFrameworkOutbox<ParseContentDbContext>(outbox =>
+	{
+		outbox.UsePostgres();
+		outbox.UseBusOutbox();
+		outbox.QueryDelay = TimeSpan.FromSeconds(1);
+		outbox.DuplicateDetectionWindow = TimeSpan.FromMinutes(30);
+	});
+
+	configure.AddConfigureEndpointsCallback((context, name, cfg) =>
+	{
+		cfg.UseMessageRetry(retry =>
+		{
+			retry.Exponential(
+				retryLimit: 3,
+				minInterval: TimeSpan.FromMilliseconds(200),
+				maxInterval: TimeSpan.FromSeconds(5),
+				intervalDelta: TimeSpan.FromMilliseconds(250));
+		});
+
+		// Outbox applies only for consumers that persist to ParseContentDbContext
+		if (!name.Contains("ContentTypesChanged", StringComparison.OrdinalIgnoreCase))
+		{
+			cfg.UseEntityFrameworkOutbox<ParseContentDbContext>(context);
+		}
+	});
+
+	configure.UsingRabbitMq((context, config) =>
+	{
+		config.Host(new Uri(builder.Configuration["RabbitMQ:Host"]!), h =>
+		{
+			h.Username(builder.Configuration["RabbitMQ:Username"]!);
+			h.Password(builder.Configuration["RabbitMQ:Password"]!);
+		});
+
+		config.ConfigureEndpoints(context);
+	});
+});
 
 
-
-// Register FluentValidation validators from assembly.
-builder.Services.AddValidatorsFromAssemblyContaining<ParseContentRequestValidator>();
+builder.Services.AddParseContentFeature();
 
 var app = builder.Build();
 
-// Configure global exception handling middleware.
-app.UseMiddleware<GlobalExceptionMiddleware>();
-
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
@@ -49,9 +67,8 @@ if (app.Environment.IsDevelopment())
 	app.UseSwaggerUI();
 }
 
-
 app.UseHttpsRedirection();
 
-app.MapParseContentEndpoint();
+app.MapParseContentEndpoints();
 
 app.Run();
