@@ -14,20 +14,14 @@ namespace GenerativeParser.Features.ParseContent.Validation
 
 		[GeneratedRegex(@"^[a-zA-Z0-9][a-zA-Z0-9._-]*$")]
 		private static partial Regex ContentTypeFormatRegex();
-		public CreateParseContentJobRequestValidator(IContentTypesStore contentTypesStore)
 		{
 			var tooLongError = CreateJobErrors.ContentTypeTooLong(MaxContentTypeLength);
 			var tooLargeError = CreateJobErrors.ContentTooLarge(MaxBase64ContentLength);
-			var unsupportedTypeError = CreateJobErrors.UnsupportedContentType();
 			RuleFor(x => x.ContentType)
 				.NotEmpty()
 					.WithMessage("Field 'contentType' cannot be empty.")
 				.MaximumLength(MaxContentTypeLength)
 					.WithErrorCode(tooLongError.Code)
-					.WithMessage(tooLongError.Description!)
-				.Must(contentType=>contentTypesStore.IsEmpty || contentTypesStore.IsSupported(contentType))
-					.WithErrorCode(unsupportedTypeError.Code)
-					.WithMessage(unsupportedTypeError.Description!);
 
 			RuleFor(x => x.Content)
 				.NotEmpty()

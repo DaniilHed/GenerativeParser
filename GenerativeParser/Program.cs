@@ -12,6 +12,8 @@ builder.Services.AddProblemDetails();
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
+builder.Services.AddInfrastructure(builder.Configuration);
+
 builder.Services.AddMassTransit(configure =>
 {
 	configure.AddConsumer<ContentTypesChangedConsumer>();
